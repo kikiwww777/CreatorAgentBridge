@@ -159,5 +159,45 @@ class Bridge(unittest.TestCase):
             self.assertIn("invalid_json", (target/"errors.log").read_text())
 
 
+try:
+    from jsonschema import Draft202012Validator
+except ImportError:
+    Draft202012Validator = None
+
+
+@unittest.skipUnless(Draft202012Validator, "optional jsonschema dependency")
+class Contract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        doc = (b.HERE.parent/"answer.md").read_text(encoding="utf8")
+        blocks = [json.loads(part.split("```")[0]) for part in doc.split("```json")[1:]]
+        cls.schemas = [Draft202012Validator(schema) for schema in blocks[:4]]
+        cls.examples = blocks[4:]
+
+    def test_definitions(self):
+        self.assertEqual(len(self.schemas), 4)
+        for validator in self.schemas:
+            validator.check_schema(validator.schema)
+
+    def test_tool_inputs(self):
+        screen, plan, draft, _ = self.schemas
+        screen.validate({"mode":"keyword", "aiQuery":"Mia"})
+        self.assertFalse(screen.is_valid({"mode":"keyword"}))
+        p = {"creatorIds":["C1"], "projectId":"P1"}
+        plan.validate(p)
+        self.assertFalse(plan.is_valid(dict(p, email="x@example.org")))
+        draft.validate({"threadId":"T1"})
+        for field in ("idempotencyKey", "threadVersion"):
+            self.assertFalse(draft.is_valid({"threadId":"T1", field:1}))
+
+    def test_workflow_and_examples(self):
+        self.assertEqual(len(self.examples), 2)
+        for case in self.examples:
+            self.schemas[3].validate(case["expected"])
+        data = json.loads((b.HERE/"fixtures"/"fixtures.json").read_text(encoding="utf8"))
+        for _, decision in b.workflow(data)[0]:
+            self.schemas[3].validate(decision)
+
+
 if __name__ == "__main__":
     unittest.main()
