@@ -1,0 +1,37 @@
+{
+  "criteria": {"region":"US","followerMin":10000},
+  "project": {"projectId":"P1","expired":false,"existing":{"C5":"queued","C6":"sent"}},
+  "creators": [
+    {"creatorId":"C1","name":"Mia","platform":"TikTok","region":"US","followers":12000,"hasContact":true,"email":"mia@example.org"},
+    {"creatorId":"C2","name":"Lee","platform":"TikTok","region":"US","followers":15000,"hasContact":true},
+    {"creatorId":"C3","name":"Jo","platform":"TikTok","region":"US","followers":18000,"hasContact":true,"email":"MIA@example.org"},
+    {"creatorId":"C4","name":"Bo","platform":"TikTok","region":"US","followers":90000,"hasContact":false},
+    {"creatorId":"C5","name":"Jin","platform":"TikTok","region":"US","followers":20000,"hasContact":true,"email":"jin@example.org"},
+    {"creatorId":"C6","name":"Jay","platform":"TikTok","region":"US","followers":30000,"hasContact":true,"email":"jay@example.org"},
+    {"creatorId":"C7","name":"Sam","platform":"TikTok","region":"CA","followers":30000,"hasContact":true},
+    {"creatorId":"C8","name":"Ana","platform":"TikTok","region":"US","followers":50000,"hasContact":true,"email":"ana@example.org"},
+    {"creatorId":"C9","platform":"TikTok","region":"US","hasContact":true}
+  ],
+  "selection":["C1","C1","C2","C3","C5","C6","C8"],
+  "threads":[
+    {"threadId":"T1","deliverables":["short video"],"negotiationItems":[{"usd":250}]},
+    {"threadId":"T2","deliverables":["video","story"],"negotiationItems":[{"usd":300}]},
+    {"threadId":"T3","deliverables":["video"]}
+  ],
+  "results":[
+    {"id":"I1","status":"queued"},
+    {"id":"I2","status":"skipped","reason":"no_email"},
+    {"id":"I3","status":"duplicate","reason":"duplicate_email"},
+    {"id":"I4","status":"failed","reason":"drain_budget_exceeded"},
+    {"id":"I5","status":"skipped","reason":"project_expired"},
+    {"id":"I6","status":"failed","reason":"unknown"},
+    {"id":"I7","status":"sent"}
+  ],
+  "responses":[
+    {"id":"R1","http":429,"retryAfter":60},
+    {"id":"R2","http":401},
+    {"id":"R3","http":403},
+    {"id":"R4","body":"{broken"},
+    {"id":"R5","body":"{\"status\":\"queued\"}"}
+  ]
+}
