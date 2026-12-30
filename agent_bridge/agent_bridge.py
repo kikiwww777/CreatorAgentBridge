@@ -82,8 +82,9 @@ def plan_invite_batch(creators, project):
             status, reason = "duplicate", "duplicate_in_request"
         elif project["expired"]:
             status, reason = "skipped", "project_expired"
+        elif cid in existing and existing[cid] not in ("queued", "sent"):
+            status, reason = "failed", "invalid_existing"
         elif cid in existing:
-            require(existing[cid] in ("queued", "sent"))
             status, reason = "duplicate", "already_" + existing[cid]
         elif c.get("hasContact") is not True or not MAIL.fullmatch(mail):
             status, reason = "skipped", "no_email"
@@ -146,7 +147,8 @@ def interpret(row, planning=False):
                     "batch_limit": "另建计划并重新确认"},
         "duplicate": {"duplicate_in_request": "删除重复行", "duplicate_email": "核对共用邮箱",
                       "already_queued": "查原队列记录", "already_sent": "查原邀请记录"},
-        "failed": {"drain_budget_exceeded": "需重试，由服务端下轮处理，勿重新提交"}
+        "failed": {"drain_budget_exceeded": "需重试，由服务端下轮处理，勿重新提交",
+                   "invalid_existing": "人工核验原邀请状态"}
     }
     require(isinstance(reason, str) and status in actions)
     advice = actions[status].get(reason)
@@ -187,7 +189,7 @@ def workflow(data):
             if code == 429:
                 delay = r.get("retryAfter")
                 wait = f"{delay} 秒" if type(delay) is int and delay > 0 else "有效 Retry-After"
-                return decision(4, "HTTP_429", "等待"+wait+"，重新预检")
+                return decision(4, "HTTP_429", "等待 "+wait+"，重新预检")
             return decision(3, "HTTP_"+str(code), "恢复认证" if code == 401 else "联系管理员核对归属")
         require(code == 200)
         return interpret(json.loads(r["body"]))
@@ -216,6 +218,8 @@ def workflow(data):
             pid = identifier(project["projectId"])
             plans = call_tool("plan_invite_batch", {"projectId": pid, "creatorIds": [v for _, v in valid]})
             for (i, cid), plan in zip(valid, plans, strict=True):
+                if plan["status"] == "failed":
+                    logs.append(f"{pid}/{i}/{cid} invalid_existing")
                 rows.append((f"{pid}/{i}/{cid}", interpret(plan, True)))
 
     def require_selected(cid, allowed):
@@ -276,7 +280,7 @@ def run(path, targets):
 def probe():
     # Synthetic only. No user data, tool grants or report writes.
     payload = dict(model="qwen3.7-flash", enable_thinking=False, max_tokens=120,
-                   messages=[dict(role="user", content="虚构场景：一条短视频报价250美元。写一句待人工审核的议价草稿，询问是否有调整空间，不接受报价，不承诺，不发信。只输出草稿。")])
+                   messages=[dict(role="user", content="唯一事实是一条短视频报价250美元。写一句待人工审核的中文问句，仅询问报价是否有调整空间。不推测预算、差距、档期或合作意向，不加数字，不接受报价，不承诺，不发信。只输出问句，以中文问号结束。")])
     req = urllib.request.Request("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
                                  json.dumps(payload).encode(),
                                  {"Authorization": "Bearer "+os.environ.pop("DASHSCOPE_API_KEY"),
@@ -284,7 +288,10 @@ def probe():
     with urllib.request.urlopen(req, timeout=30) as result:
         output = json.load(result)
     require(output["model"] == payload["model"])
-    print("qwen3.7-flash", output["choices"][0]["message"]["content"].strip())
+    draft = output["choices"][0]["message"]["content"].strip()
+    require(re.fullmatch(r"[一-鿿，、]{5,80}？", draft))
+    require(not re.search("预算|差距|档期|接受|确认|承诺|同意|已发", draft))
+    print("qwen3.7-flash", draft)
 
 
 if __name__ == "__main__":
